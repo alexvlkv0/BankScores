@@ -23,27 +23,36 @@ import volkov.accounts.DebitAccount;
 import volkov.accounts.DepositAccount;
 import volkov.users.UserProfile;
 
+import java.time.LocalDate;
+import java.util.Random;
+
 public class BankAccountsApp extends Application {
     private final ObservableList<UserProfile> userProfiles = FXCollections.observableArrayList();
+    private final Random random = new Random();
     private CreateAccountStage createAccountStage;
-    private Label selectedAccountLabel;
+    private BorderPane root;
+    private VBox accountsListBox;
+    private ListView<UserProfile> accountsListView;
 
     @Override
     public void start(Stage stage) {
         MenuItem createAccountItem = new MenuItem("Создать аккаунт");
         createAccountItem.setOnAction(event -> openCreateAccountStage(stage));
 
+        MenuItem createRandomAccountItem = new MenuItem("Создать случайный аккаунт");
+        createRandomAccountItem.setOnAction(event -> createRandomAccount());
+
         Menu accountsMenu = new Menu("Аккаунты");
-        accountsMenu.getItems().add(createAccountItem);
+        accountsMenu.getItems().addAll(createAccountItem, createRandomAccountItem);
 
         MenuBar menuBar = new MenuBar(accountsMenu);
 
         Label titleLabel = new Label("Менеджер аккаунтов");
         titleLabel.setFont(Font.font("System", FontWeight.BOLD, 20));
 
-        Label hintLabel = new Label("Нажмите на аккаунт в списке, чтобы выполнить операции (туду)");
+        Label hintLabel = new Label("Нажмите на аккаунт в списке, чтобы перейти к управлению");
 
-        ListView<UserProfile> accountsListView = new ListView<>(userProfiles);
+        accountsListView = new ListView<>(userProfiles);
         accountsListView.setPlaceholder(new Label("Пока нет созданных аккаунтов. Создайте первый через меню «Аккаунты» -> «Создать аккаунт»."));
         accountsListView.setCellFactory(list -> new ListCell<>() {
             @Override
@@ -64,17 +73,15 @@ public class BankAccountsApp extends Application {
         });
         VBox.setVgrow(accountsListView, Priority.ALWAYS);
 
-        selectedAccountLabel = new Label("Аккаунт не выбран");
+        accountsListBox = new VBox(12, titleLabel, hintLabel, accountsListView);
+        accountsListBox.setPadding(new Insets(20));
 
-        VBox contentBox = new VBox(12, titleLabel, hintLabel, accountsListView, selectedAccountLabel);
-        contentBox.setPadding(new Insets(20));
-
-        BorderPane root = new BorderPane();
+        root = new BorderPane();
         root.setTop(menuBar);
-        root.setCenter(contentBox);
+        root.setCenter(accountsListBox);
 
         Scene scene = new Scene(root, 800, 600);
-        stage.setTitle("BankScores — Менеджер аккаунтов");
+        stage.setTitle("Менеджер аккаунтов");
         stage.setScene(scene);
         stage.show();
     }
@@ -92,8 +99,16 @@ public class BankAccountsApp extends Application {
     }
 
     private void onAccountClicked(UserProfile profile) {
-        // TODO: открыть экран/окно операций для выбранного аккаунта
-        selectedAccountLabel.setText("Выбран аккаунт: " + formatProfile(profile));
+        AccountManagementPane managementPane = new AccountManagementPane(
+                profile,
+                getUserProfiles(),
+                accountsListView::refresh,
+                () -> {
+                    accountsListView.refresh();
+                    root.setCenter(accountsListBox);
+                }
+        );
+        root.setCenter(managementPane);
     }
 
     private String formatProfile(UserProfile profile) {
@@ -113,6 +128,22 @@ public class BankAccountsApp extends Application {
             case DepositAccount a -> "Депозитный счёт";
             case CreditLimitAccount a -> "Кредитный счёт";
         };
+    }
+
+    private void createRandomAccount() {
+        String[] firstNames = {"Иван", "Алексей", "Дмитрий", "Сергей", "Максим", "Никита"};
+        String[] lastNames = {"Иванов", "Петров", "Сидоров", "Волков", "Смирнов", "Кузнецов"};
+
+        String firstName = firstNames[random.nextInt(firstNames.length)];
+        String lastName = lastNames[random.nextInt(lastNames.length)];
+
+        BankAccount account = switch (random.nextInt(3)) {
+            case 0 -> new DebitAccount();
+            case 1 -> new DepositAccount(LocalDate.now().plusMonths(random.nextInt(1, 25)));
+            default -> new CreditLimitAccount(random.nextInt(1, 21) * 5000L);
+        };
+
+        userProfiles.add(new UserProfile(firstName, lastName, account));
     }
 
     public ObservableList<UserProfile> getUserProfiles() {
