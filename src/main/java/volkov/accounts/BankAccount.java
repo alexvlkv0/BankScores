@@ -15,7 +15,7 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
         id = new AccountId(nextId++);
     }
 
-    private void withdraw(long amount, LocalDate date) throws InsufficientBalanceExeption {
+    public void withdraw(long amount, LocalDate date) throws InsufficientBalanceExeption {
         if (amount < 0) { throw new IllegalArgumentException("Сумма не может быть отрицательной");}
         Objects.requireNonNull(date, "Дата не может быть null");
 
@@ -26,7 +26,7 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
 
     protected abstract void validateWithdraw(long amount, LocalDate date) throws InsufficientBalanceExeption;
 
-    private void deposit(long amount, LocalDate date) {
+    public void deposit(long amount, LocalDate date) {
         if (amount < 0) { throw new IllegalArgumentException("Сумма не может быть отрицательной");}
         Objects.requireNonNull(date, "Дата не может быть null");
 
@@ -37,7 +37,7 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
 
     protected abstract void validateDeposit(long amount, LocalDate date);
 
-    private void transferTo(BankAccount recipientAccount, long amount, LocalDate date) throws InsufficientBalanceExeption {
+    public void transferTo(BankAccount recipientAccount, long amount, LocalDate date) throws InsufficientBalanceExeption {
         validateWithdraw(amount, date);
         recipientAccount.validateDeposit(amount, date);
         

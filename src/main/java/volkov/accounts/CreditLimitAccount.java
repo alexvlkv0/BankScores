@@ -9,6 +9,9 @@ public final class CreditLimitAccount extends BankAccount {
 
     public CreditLimitAccount(long creditLimit) {
         this.creditLimit = creditLimit;
+        if (creditLimit <= 0) {
+            throw new IllegalArgumentException("Кредитный лимит должен быть больше 0");
+        }
     }
 
     @Override
@@ -21,6 +24,10 @@ public final class CreditLimitAccount extends BankAccount {
     @Override
     protected void validateDeposit(long amount, LocalDate date) {
 
+    }
+
+    public long getCreditLimit() {
+        return creditLimit;
     }
 
     public long getDebt() {
