@@ -1,8 +1,14 @@
 package volkov.accounts;
 
 import volkov.accounts.exeptions.InsufficientBalanceExeption;
+import volkov.accounts.exeptions.NonChronologicalOperationException;
+import volkov.operations.Operation;
+import volkov.operations.OperationType;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 public sealed abstract class BankAccount permits DebitAccount, DepositAccount, CreditLimitAccount {
@@ -10,41 +16,71 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
 
     private final AccountId id;
     private long balance;
+    private final List<Operation> operations = new ArrayList<>();
 
     protected BankAccount() {
         id = new AccountId(nextId++);
     }
 
-    public void withdraw(long amount, LocalDate date) throws InsufficientBalanceExeption {
-        if (amount < 0) { throw new IllegalArgumentException("Сумма не может быть отрицательной");}
-        Objects.requireNonNull(date, "Дата не может быть null");
+    public void withdraw(long amount, LocalDate date)
+            throws InsufficientBalanceExeption, NonChronologicalOperationException {
+        validateAmountAndDate(amount, date);
 
         validateWithdraw(amount, date);
         balance -= amount;
-        //TODO: запись Operation в выписку
+        operations.add(new Operation(amount, date, OperationType.WITHDRAW));
     }
 
     protected abstract void validateWithdraw(long amount, LocalDate date) throws InsufficientBalanceExeption;
 
-    public void deposit(long amount, LocalDate date) {
-        if (amount < 0) { throw new IllegalArgumentException("Сумма не может быть отрицательной");}
-        Objects.requireNonNull(date, "Дата не может быть null");
+    public void deposit(long amount, LocalDate date) throws NonChronologicalOperationException {
+        validateAmountAndDate(amount, date);
 
         validateDeposit(amount, date);
         balance += amount;
-        //TODO: запись Operation в выписку
+        operations.add(new Operation(amount, date, OperationType.DEPOSIT));
     }
 
     protected abstract void validateDeposit(long amount, LocalDate date);
 
-    public void transferTo(BankAccount recipientAccount, long amount, LocalDate date) throws InsufficientBalanceExeption {
+    public void transferTo(BankAccount recipientAccount, long amount, LocalDate date)
+            throws InsufficientBalanceExeption, NonChronologicalOperationException {
+        Objects.requireNonNull(recipientAccount, "Счёт получателя не может быть null");
+        if (recipientAccount == this) {
+            throw new IllegalArgumentException("Нельзя перевести средства на тот же счёт");
+        }
+        validateAmountAndDate(amount, date);
+        recipientAccount.validateChronologicalOrder(date);
+
         validateWithdraw(amount, date);
         recipientAccount.validateDeposit(amount, date);
-        
+
         this.balance -= amount;
         recipientAccount.balance += amount;
 
-        //TODO: запись Operation в выписку
+        Operation transferOperation = new Operation(amount, date, OperationType.TRANSFER);
+        this.operations.add(transferOperation);
+        recipientAccount.operations.add(transferOperation);
+    }
+
+    private void validateChronologicalOrder(LocalDate date)
+            throws NonChronologicalOperationException {
+        if (!operations.isEmpty()) {
+            LocalDate lastOperationDate = operations.getLast().date();
+            if (date.isBefore(lastOperationDate)) {
+                throw new NonChronologicalOperationException(
+                        "Дата операции (" + date + ") не может быть раньше даты последней операции (" + lastOperationDate + ")"
+                );
+            }
+        }
+    }
+
+    private void validateAmountAndDate(long amount, LocalDate date) throws NonChronologicalOperationException {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Сумма не может быть отрицательной");
+        }
+        Objects.requireNonNull(date, "Дата не может быть null");
+        validateChronologicalOrder(date);
     }
 
     public AccountId getId() {
@@ -53,5 +89,9 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
 
     public long getBalance() {
         return balance;
+    }
+
+    public List<Operation> getOperations() {
+        return Collections.unmodifiableList(operations);
     }
 }

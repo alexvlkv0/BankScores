@@ -20,7 +20,9 @@ import volkov.accounts.CreditLimitAccount;
 import volkov.accounts.DebitAccount;
 import volkov.accounts.DepositAccount;
 import volkov.accounts.exeptions.InsufficientBalanceExeption;
+import volkov.accounts.exeptions.NonChronologicalOperationException;
 import volkov.accounts.exeptions.UnsupportedOperationForAccountExeption;
+import volkov.operations.OperationType;
 import volkov.users.UserProfile;
 
 import java.time.LocalDate;
@@ -92,13 +94,13 @@ public class AccountManagementPane extends VBox {
         );
 
         Button depositButton = new Button("Пополнить");
-        depositButton.setOnAction(event -> handleDeposit());
+        depositButton.setOnAction(event -> executeOperation(OperationType.DEPOSIT));
 
         Button withdrawButton = new Button("Снять");
-        withdrawButton.setOnAction(event -> handleWithdraw());
+        withdrawButton.setOnAction(event -> executeOperation(OperationType.WITHDRAW));
 
         Button transferButton = new Button("Перевести");
-        transferButton.setOnAction(event -> handleTransfer());
+        transferButton.setOnAction(event -> executeOperation(OperationType.TRANSFER));
 
         Button statementButton = new Button("Выписка по операциям");
         statementButton.setOnAction(event -> handleStatementPlaceholder());
@@ -134,53 +136,44 @@ public class AccountManagementPane extends VBox {
         }
     }
 
-    private void handleDeposit() {
+    private void executeOperation(OperationType operationType) {
         try {
             long amount = parseAmount();
             LocalDate date = requireDate();
-            userProfile.getBankAccount().deposit(amount, date);
-            refreshAfterOperation("Счёт пополнен на " + amount);
-        } catch (IllegalArgumentException | UnsupportedOperationForAccountExeption ex) {
-            showError(ex.getMessage());
-        }
-    }
+            BankAccount account = userProfile.getBankAccount();
 
-    private void handleWithdraw() {
-        try {
-            long amount = parseAmount();
-            LocalDate date = requireDate();
-            userProfile.getBankAccount().withdraw(amount, date);
-            refreshAfterOperation("Со счёта снято " + amount);
-        } catch (InsufficientBalanceExeption | UnsupportedOperationForAccountExeption | IllegalArgumentException ex) {
-            showError(ex.getMessage());
-        }
-    }
-
-    private void handleTransfer() {
-        try {
-            if (recipientComboBox.getItems().isEmpty()) {
-                throw new IllegalArgumentException("Нет других аккаунтов для перевода");
+            switch (operationType) {
+                case DEPOSIT -> {
+                    account.deposit(amount, date);
+                    refreshAfterOperation("Счёт пополнен на " + amount);
+                }
+                case WITHDRAW -> {
+                    account.withdraw(amount, date);
+                    refreshAfterOperation("Со счёта снято " + amount);
+                }
+                case TRANSFER -> {
+                    if (recipientComboBox.getItems().isEmpty()) {
+                        throw new IllegalArgumentException("Нет других аккаунтов для перевода");
+                    }
+                    UserProfile recipientProfile = recipientComboBox.getValue();
+                    if (recipientProfile == null) {
+                        throw new IllegalArgumentException("Выберите получателя для перевода");
+                    }
+                    account.transferTo(recipientProfile.getBankAccount(), amount, date);
+                    recipientComboBox.setValue(null);
+                    recipientComboBox.setValue(recipientProfile);
+                    refreshAfterOperation(String.format(
+                            "Переведено %d -> %s %s",
+                            amount,
+                            recipientProfile.getFirstName(),
+                            recipientProfile.getLastName()
+                    ));
+                }
             }
-            UserProfile recipientProfile = recipientComboBox.getValue();
-            if (recipientProfile == null) {
-                throw new IllegalArgumentException("Выберите получателя для перевода");
-            }
-            long amount = parseAmount();
-            if (amount < 0) {
-                throw new IllegalArgumentException("Сумма не может быть отрицательной");
-            }
-            LocalDate date = requireDate();
-
-            userProfile.getBankAccount().transferTo(recipientProfile.getBankAccount(), amount, date);
-            recipientComboBox.setValue(null);
-            recipientComboBox.setValue(recipientProfile);
-            refreshAfterOperation(String.format(
-                    "Переведено %d -> %s %s",
-                    amount,
-                    recipientProfile.getFirstName(),
-                    recipientProfile.getLastName()
-            ));
-        } catch (InsufficientBalanceExeption | UnsupportedOperationForAccountExeption | IllegalArgumentException ex) {
+        } catch (InsufficientBalanceExeption
+                 | UnsupportedOperationForAccountExeption
+                 | NonChronologicalOperationException
+                 | IllegalArgumentException ex) {
             showError(ex.getMessage());
         }
     }
