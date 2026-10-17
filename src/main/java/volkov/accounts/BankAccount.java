@@ -83,6 +83,12 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
         validateChronologicalOrder(date);
     }
 
+    protected void applyOperation(long delta, OperationType type, LocalDate date) throws NonChronologicalOperationException {
+        validateAmountAndDate(delta, date);
+        this.balance += delta;
+        this.operations.add(new Operation(delta, date, type));
+    }
+
     public AccountId getId() {
         return id;
     }
@@ -93,5 +99,17 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
 
     public List<Operation> getOperations() {
         return Collections.unmodifiableList(operations);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o == null || getClass() != o.getClass()) return false;
+        BankAccount ba = (BankAccount) o;
+        return Objects.equals(id, ba.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
     }
 }
