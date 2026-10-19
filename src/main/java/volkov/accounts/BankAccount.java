@@ -28,7 +28,7 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
 
         validateWithdraw(amount, date);
         balance -= amount;
-        operations.add(new Operation(amount, date, OperationType.WITHDRAW));
+        operations.add(new Operation(amount, date, OperationType.WITHDRAW, balance));
     }
 
     protected abstract void validateWithdraw(long amount, LocalDate date) throws InsufficientBalanceExeption;
@@ -38,7 +38,7 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
 
         validateDeposit(amount, date);
         balance += amount;
-        operations.add(new Operation(amount, date, OperationType.DEPOSIT));
+        operations.add(new Operation(amount, date, OperationType.DEPOSIT, balance));
     }
 
     protected abstract void validateDeposit(long amount, LocalDate date);
@@ -58,9 +58,8 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
         this.balance -= amount;
         recipientAccount.balance += amount;
 
-        Operation transferOperation = new Operation(amount, date, OperationType.TRANSFER);
-        this.operations.add(transferOperation);
-        recipientAccount.operations.add(transferOperation);
+        this.operations.add(new Operation(amount, date, OperationType.TRANSFER, this.balance));
+        recipientAccount.operations.add(new Operation(amount, date, OperationType.TRANSFER, recipientAccount.balance));
     }
 
     private void validateChronologicalOrder(LocalDate date)
@@ -86,7 +85,7 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
     protected void applyOperation(long delta, OperationType type, LocalDate date) throws NonChronologicalOperationException {
         validateAmountAndDate(delta, date);
         this.balance += delta;
-        this.operations.add(new Operation(delta, date, type));
+        this.operations.add(new Operation(delta, date, type, this.balance));
     }
 
     public AccountId getId() {

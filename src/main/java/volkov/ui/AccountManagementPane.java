@@ -103,7 +103,7 @@ public class AccountManagementPane extends VBox {
         transferButton.setOnAction(event -> executeOperation(OperationType.TRANSFER));
 
         Button statementButton = new Button("Выписка по операциям");
-        statementButton.setOnAction(event -> handleStatementPlaceholder());
+        statementButton.setOnAction(event -> openStatementWindow());
 
         HBox actionsRow = new HBox(10, depositButton, withdrawButton, transferButton);
         HBox extraActionsRow = new HBox(10, statementButton);
@@ -199,10 +199,8 @@ public class AccountManagementPane extends VBox {
         };
     }
 
-    private void handleStatementPlaceholder() {
-        // TODO: отдельное окно с прокручиваемым списком операций
-        statusLabel.setTextFill(Color.DIMGRAY);
-        statusLabel.setText("Выписка по операциям: отдельное окно истории операций будет добавлено позже.");
+    private void openStatementWindow() {
+        new StatementStage(userProfile.getBankAccount(), getScene().getWindow()).show();
     }
 
     private void refreshAfterOperation(String message) {
