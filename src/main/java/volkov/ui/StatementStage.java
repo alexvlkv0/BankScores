@@ -22,6 +22,9 @@ import volkov.operations.OperationType;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Модальное окно выписки по операциям счёта с остатками на начало и конец выбранного периода.
+ */
 public class StatementStage extends Stage {
     private final BankAccount account;
     private final DatePicker fromPicker;

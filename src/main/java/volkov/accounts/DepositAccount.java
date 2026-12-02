@@ -8,6 +8,9 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
+/**
+ * Депозитный счёт с начислением процентов и ограничением на снятие до даты окончания срока.
+ */
 public final class DepositAccount extends BankAccount {
     private final int interestRate = 20;
     private final LocalDate endDate;
@@ -43,6 +46,9 @@ public final class DepositAccount extends BankAccount {
         accrueInterest(date);
     }
 
+    /**
+     * Начисляет и зачисляет накопленные проценты на баланс, если наступила дата окончания вклада.
+     */
     public void creditInterestIfDeadlineHit(LocalDate date) throws NonChronologicalOperationException {
         Objects.requireNonNull(date, "Дата не может быть null");
         if (closed || interestCredited || date.isBefore(endDate)) {
@@ -55,6 +61,9 @@ public final class DepositAccount extends BankAccount {
         interestCredited = true;
     }
 
+    /**
+     * Закрывает вклад и возвращает итоговый баланс (без процентов при досрочном закрытии).
+     */
     public long closeAccount(LocalDate date) throws NonChronologicalOperationException {
         Objects.requireNonNull(date, "Дата не может быть null");
         if (closed) {

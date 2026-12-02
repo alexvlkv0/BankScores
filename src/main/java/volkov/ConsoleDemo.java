@@ -14,6 +14,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Консольный демонстрационный сценарий наполнения модели и выполнения основных операций.
+ */
 public class ConsoleDemo {
 
     public static void main(String[] args) throws Exception {

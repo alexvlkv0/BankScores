@@ -4,6 +4,9 @@ import volkov.accounts.exeptions.InsufficientBalanceExeption;
 
 import java.time.LocalDate;
 
+/**
+ * Кредитный счёт: допускает отрицательный баланс в пределах установленного кредитного лимита.
+ */
 public final class CreditLimitAccount extends BankAccount {
     private final long creditLimit;
 

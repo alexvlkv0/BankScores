@@ -23,6 +23,9 @@ import volkov.users.UserProfile;
 
 import java.time.LocalDate;
 
+/**
+ * Окно создания нового профиля пользователя и банковского счёта.
+ */
 public class CreateAccountStage extends Stage {
     private enum AccountType {
         DEBIT("Дебетовый счёт"),

@@ -11,6 +11,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Базовый класс банковского счёта с историей операций и проверкой их хронологического порядка.
+ */
 public sealed abstract class BankAccount permits DebitAccount, DepositAccount, CreditLimitAccount {
     private static long nextId = 1;
 
@@ -22,6 +25,9 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
         id = new AccountId(nextId++);
     }
 
+    /**
+     * Снимает указанную сумму со счёта на заданную дату и записывает операцию в историю.
+     */
     public void withdraw(long amount, LocalDate date)
             throws InsufficientBalanceExeption, NonChronologicalOperationException {
         validateAmountAndDate(amount, date);
@@ -31,8 +37,14 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
         operations.add(new Operation(amount, date, OperationType.WITHDRAW, balance));
     }
 
+    /**
+     * Проверяет допустимость снятия средств согласно правилам конкретного типа счёта.
+     */
     protected abstract void validateWithdraw(long amount, LocalDate date) throws InsufficientBalanceExeption;
 
+    /**
+     * Пополняет счёт на указанную сумму на заданную дату и записывает операцию в историю.
+     */
     public void deposit(long amount, LocalDate date) throws NonChronologicalOperationException {
         validateAmountAndDate(amount, date);
 
@@ -41,8 +53,14 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
         operations.add(new Operation(amount, date, OperationType.DEPOSIT, balance));
     }
 
+    /**
+     * Проверяет допустимость пополнения согласно правилам конкретного типа счёта.
+     */
     protected abstract void validateDeposit(long amount, LocalDate date);
 
+    /**
+     * Переводит указанную сумму с текущего счёта на счёт получателя на заданную дату.
+     */
     public void transferTo(BankAccount recipientAccount, long amount, LocalDate date)
             throws InsufficientBalanceExeption, NonChronologicalOperationException {
         Objects.requireNonNull(recipientAccount, "Счёт получателя не может быть null");
@@ -82,6 +100,9 @@ public sealed abstract class BankAccount permits DebitAccount, DepositAccount, C
         validateChronologicalOrder(date);
     }
 
+    /**
+     * Применяет изменение баланса с проверкой даты и фиксирует операцию в истории.
+     */
     protected void applyOperation(long delta, OperationType type, LocalDate date) throws NonChronologicalOperationException {
         validateAmountAndDate(delta, date);
         this.balance += delta;

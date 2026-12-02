@@ -26,6 +26,9 @@ import volkov.users.UserProfile;
 import java.time.LocalDate;
 import java.util.Random;
 
+/**
+ * Главное окно JavaFX-приложения для просмотра списка счетов и перехода к управлению ими.
+ */
 public class BankAccountsApp extends Application {
     private final ObservableList<UserProfile> userProfiles = FXCollections.observableArrayList();
     private final Random random = new Random();
