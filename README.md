@@ -1,6 +1,6 @@
 # Банковские счета
 
-Проект на Java 21 и JavaFX: объектная модель банковских счетов (`DebitAccount`, `DepositAccount`, `CreditLimitAccount`), профили пользователей, учёт истории операций с проверкой хронологического порядка, выписка за период и графический интерфейс.
+Проект на Java 21 и JavaFX: модель банковских счетов (`DebitAccount`, `DepositAccount`, `CreditLimitAccount`), профили пользователей, история операций с проверкой хронологии, выписка за период и графический интерфейс.
 
 ## Запуск
 
@@ -60,56 +60,56 @@ src/main/java/volkov/
 
 ### Типы счетов и операции
 
-`BankAccount` задаёт общий шаблон операций (`deposit`, `withdraw`, `transferTo`) и хранит историю `List<Operation>`. Общие проверки суммы, даты и хронологии выполняются в базовом классе, а специфические правила делегируются абстрактным методам `validateWithdraw` и `validateDeposit`.
+`BankAccount` задаёт общий шаблон операций (`deposit`, `withdraw`, `transferTo`) и хранит историю `List<Operation>`. Базовый класс проверяет сумму, дату и хронологию, а конкретные правила снятия и пополнения проверяют подклассы в методах `validateWithdraw` и `validateDeposit`.
 
 | Тип счёта | Правило снятия | Особенности |
 |---|---|---|
 | `DebitAccount` | `amount <= balance` | Отрицательный баланс запрещён |
-| `CreditLimitAccount` | `amount <= balance + creditLimit` | `creditLimit > 0`, баланс может уходить в минус до `-creditLimit` |
-| `DepositAccount` | Разрешено начиная с `endDate` | Пополнение после `endDate` запрещено; ставка 20% годовых; закрытие через `closeAccount(date)` |
+| `CreditLimitAccount` | `amount <= balance + creditLimit` | `creditLimit > 0`, баланс уходит в минус до `-creditLimit` |
+| `DepositAccount` | начиная с `endDate` | Пополнение после `endDate` запрещено, ставка 20% годовых, закрытие через `closeAccount(date)` |
 
 Поведение `DepositAccount`:
 
-- **Начисление процентов.** Проценты накапливаются при операциях за фактическое число дней между датами по формуле `floorDiv(days * balance * 20, effectiveDate.lengthOfYear() * 100L)` (но не дальше `endDate`) и зачисляются на баланс один раз через `creditInterestIfDeadlineHit(date)` с записью `OperationType.INTEREST`.
-- **Досрочное и штатное закрытие.** `closeAccount(date)` переводит вклад в закрытое состояние (`isClosed() == true`), после чего любые операции и повторное закрытие выбрасывают `UnsupportedOperationForAccountExeption`. При закрытии до `endDate` накопленные проценты сгорают (`interest = 0`), при закрытии в `endDate` или позже — предварительно зачисляются.
+- Проценты накапливаются при операциях за фактическое число дней между датами по формуле `floorDiv(days * balance * 20, effectiveDate.lengthOfYear() * 100L)` до даты `endDate` включительно. Они зачисляются на баланс один раз через `creditInterestIfDeadlineHit(date)` с записью `OperationType.INTEREST`.
+- `closeAccount(date)` закрывает вклад (`isClosed() == true`), после чего любые операции и повторное закрытие бросают `UnsupportedOperationForAccountExeption`. При закрытии до `endDate` накопленные проценты обнуляются (`interest = 0`), а начиная с `endDate` предварительно зачисляются.
 
 ### Хронология, переводы и выписка
 
-Все операции по счёту должны выполняться в неубывающем порядке дат:
+Операции по счёту должны идти в неубывающем порядке дат:
 
-- **Несколько операций в один день** разрешены и записываются в порядке выполнения.
-- **Операция «задним числом»** (`date < lastOperationDate`) отклоняется с исключением `NonChronologicalOperationException`, состояние счёта при этом не меняется.
-- **Переводы `transferTo`.** Перед изменением балансов проверяются валидность получателя (`!= null`, `!= this`), сумма, хронология на **обоих** счетах, возможность снятия у отправителя и пополнения у получателя. Только после прохождения всех проверок обновляются балансы и в историю обоих счетов добавляется запись `OperationType.TRANSFER`.
-- **Выписка за период (`StatementStage`).** Каждая `Operation` хранит итоговый `balanceAfter` — это позволяет точно определять остаток на начало и конец произвольного интервала `[from, to]` даже с учётом входящих и исходящих переводов, не пересчитывая всю историю по знаку суммы.
+- в один день можно провести несколько операций, они записываются в порядке вызова;
+- операция с датой раньше последней (`date < lastOperationDate`) бросает `NonChronologicalOperationException` и не меняет состояние счёта;
+- `transferTo` сначала проверяет получателя (`!= null`, `!= this`), сумму, хронологию на обоих счетах и допустимость снятия и пополнения, и только потом меняет балансы и добавляет `OperationType.TRANSFER` в историю обоих счетов;
+- каждая `Operation` хранит баланс после операции (`balanceAfter`), поэтому `StatementStage` вычисляет остаток на начало и конец периода `[from, to]` точно, включая входящие и исходящие переводы.
 
 ### Равенство счетов
 
-Счёт — сущность. При создании каждый `BankAccount` получает уникальный `AccountId` (record с положительным `long id`), и `equals`/`hashCode` определяются только классом счёта и его `id`. При пополнениях, снятиях и переводах баланс и история меняются, но сам счёт остаётся тем же объектом, в том числе в `HashSet` и `HashMap`. Два отдельно созданных счёта одного типа с одинаковым балансом — разные счета.
+Каждый `BankAccount` при создании получает уникальный `AccountId` (record с положительным `long id`), и его `equals`/`hashCode` зависят только от класса счёта и `id`. Баланс и история операций могут меняться, но в `HashSet` и `HashMap` счёт остаётся тем же объектом. Два отдельно созданных счёта одного типа с одинаковым балансом не равны друг другу.
 
 ### Исключения
 
 | Исключение | Тип | Когда возникает |
 |---|---|---|
 | `InsufficientBalanceExeption` | проверяемое (`Exception`) | Сумма снятия или перевода превышает доступный остаток (с учётом лимита для `CreditLimitAccount`) |
-| `NonChronologicalOperationException` | проверяемое (`Exception`) | Дата операции раньше даты последней операции по счёту отправителя или получателя |
-| `UnsupportedOperationForAccountExeption` | непроверяемое (`RuntimeException`) | Операция недоступна для состояния вклада: снятие до `endDate`, пополнение после `endDate`, операции по закрытому счёту |
-| `IllegalArgumentException` | непроверяемое | Отрицательная сумма, перевод на тот же счёт, `creditLimit <= 0`, `AccountId <= 0`, пустые имя/фамилия в `UserProfile` |
+| `NonChronologicalOperationException` | проверяемое (`Exception`) | Дата операции раньше последней операции по счёту отправителя или получателя |
+| `UnsupportedOperationForAccountExeption` | непроверяемое (`RuntimeException`) | Снятие со вклада до `endDate`, пополнение после `endDate`, операции по закрытому счёту |
+| `IllegalArgumentException` | непроверяемое | Отрицательная сумма, перевод на тот же счёт, `creditLimit <= 0`, `AccountId <= 0`, пустые имя или фамилия в `UserProfile` |
 | `NullPointerException` | непроверяемое | `null` вместо даты, типа операции, счёта-получателя, `endDate` вклада или счёта в `UserProfile` |
 
-В UI (`AccountManagementPane`) бизнес-исключения и ошибки ввода перехватываются и выводятся в строку статуса. В `ConsoleDemo` отдельно демонстрируется перехват `InsufficientBalanceExeption`, `UnsupportedOperationForAccountExeption` и `NonChronologicalOperationException`.
+`AccountManagementPane` перехватывает бизнес-исключения и ошибки ввода и выводит сообщение в строку статуса. `ConsoleDemo` перехватывает `InsufficientBalanceExeption`, `UnsupportedOperationForAccountExeption` и `NonChronologicalOperationException` и печатает их в консоль.
 
 ### Java 21
 
 - `sealed` иерархия `BankAccount` (`permits DebitAccount, DepositAccount, CreditLimitAccount`);
 - `record` для `AccountId` и `Operation` с проверкой инвариантов в компактном конструкторе;
-- `switch` с сопоставлением с образцом (`pattern matching`) по подклассам `BankAccount` в `BankAccountsApp` и `AccountManagementPane`.
+- `switch` с сопоставлением с образцом по подклассам `BankAccount` в `BankAccountsApp` и `AccountManagementPane`.
 
 ## Тесты
 
 17 сценариев на JUnit 5 в [BankAccountTest.java](src/test/java/volkov/accounts/BankAccountTest.java):
 
-- **Граничные случаи:** снятие всего остатка под `0`, нулевая сумма (`0`), снятие ровно до кредитного лимита (`balance == -creditLimit`), операции на депозитном счёте точно в `endDate`, несколько операций в один день;
-- **Проверка исключений (`assertThrows`) и неизменности состояния при ошибке:** `InsufficientBalanceExeption`, `UnsupportedOperationForAccountExeption`, `NonChronologicalOperationException`, `IllegalArgumentException`, `NullPointerException`;
-- **Переводы и депозиты:** обновление обоих счетов и поля `balanceAfter`, однократное зачисление процентов в срок, обнуление процентов и блокировка операций после закрытия вклада;
-- **Контракт `equals`/`hashCode`:** рефлексивность, неизменность хеш-кода при изменении баланса, сравнение с `null`, строкой, другим типом счёта и другим экземпляром того же класса;
-- **Профили:** валидация имени, фамилии и счёта в `UserProfile`.
+- граничные случаи: снятие всего остатка под `0`, нулевая сумма (`0`), снятие ровно до кредитного лимита (`balance == -creditLimit`), операции на вкладе точно в `endDate`, несколько операций в один день;
+- выброс исключений (`assertThrows`) и сохранность состояния при ошибке: `InsufficientBalanceExeption`, `UnsupportedOperationForAccountExeption`, `NonChronologicalOperationException`, `IllegalArgumentException`, `NullPointerException`;
+- переводы и вклады: обновление обоих счетов и поля `balanceAfter`, однократное зачисление процентов в срок, обнуление процентов и запрет операций после закрытия вклада;
+- контракт `equals`/`hashCode`: рефлексивность, неизменность хеш-кода при изменении баланса, сравнение с `null`, строкой, другим типом счёта и другим счётом того же класса;
+- валидация имени, фамилии и счёта в `UserProfile`.
